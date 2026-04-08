@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Homebox Inbox Triage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #0e0e0e;
+  --surface: #1a1a1a;
+  --surface-hover: #222;
+  --accent: #f5a623;
+  --accent-dim: rgba(245, 166, 35, 0.15);
+  --text: #e0e0e0;
+  --text-dim: #888;
+  --text-muted: #555;
+  --danger: #e74c3c;
+  --success: #2ecc71;
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+  --radius: 6px;
+  --transition: 200ms ease;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  overflow-x: hidden;
+}
+
+/* ============================================================
+   PROGRESS BAR
+   ============================================================ */
+#progress-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  background: var(--accent);
+  transition: width 0.3s ease;
+  z-index: 1000;
+}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+#app {
+  display: none;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 24px 20px;
+  min-height: 100vh;
+}
+
+#app.active { display: block; }
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+  margin-top: 12px;
+}
+
+@media (max-width: 800px) {
+  .main-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.header h1 {
+  font-family: var(--mono);
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--accent);
+  letter-spacing: -0.5px;
+}
+
+.header .queue-info {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text-dim);
+}
+
+/* ============================================================
+   ITEM CARD (LEFT)
+   ============================================================ */
+.card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  overflow: hidden;
+  position: relative;
+}
+
+.card-slide-container {
+  position: relative;
+  overflow: hidden;
+}
+
+.card-inner {
+  transition: transform var(--transition), opacity var(--transition);
+}
+
+.card-inner.slide-out-left {
+  transform: translateX(-100%);
+  opacity: 0;
+}
+
+.card-inner.slide-in-right {
+  transform: translateX(100%);
+  opacity: 0;
+}
+
+.item-photo {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  background: #111;
+}
+
+.item-photo-placeholder {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #111;
+  color: var(--text-muted);
+  font-size: 48px;
+}
+
+.item-meta {
+  padding: 20px;
+}
+
+.item-name {
+  font-family: var(--mono);
+  font-size: 22px;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 8px;
+  word-break: break-word;
+}
+
+.item-detail {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+}
+
+.item-detail span {
+  color: var(--text);
+}
+
+.item-description {
+  font-size: 13px;
+  color: var(--text-dim);
+  margin-top: 10px;
+  line-height: 1.6;
+}
+
+.item-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.label-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--accent-dim);
+  color: var(--accent);
+  border: 1px solid rgba(245, 166, 35, 0.3);
+}
+
+/* ============================================================
+   ACTION BUTTONS
+   ============================================================ */
+.action-bar {
+  display: flex;
+  gap: 8px;
+  padding: 16px 20px;
+  border-top: 1px solid #2a2a2a;
+}
+
+.btn {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border: 1px solid #333;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  transition: all var(--transition);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:hover { background: var(--surface-hover); border-color: #444; }
+
+.btn-primary {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+  font-weight: 700;
+}
+
+.btn-primary:hover { background: #e6991a; }
+
+.btn-skip { border-color: var(--text-muted); color: var(--text-dim); }
+.btn-skip:hover { border-color: var(--text-dim); }
+
+.btn kbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.15);
+}
+
+.btn-primary kbd { background: rgba(0,0,0,0.15); border-color: rgba(0,0,0,0.2); }
+
+/* ============================================================
+   PICKERS (RIGHT COLUMN)
+   ============================================================ */
+.picker-panel {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.picker-title {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--text-dim);
+  margin-bottom: 12px;
+}
+
+.picker-search {
+  width: 100%;
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 8px 12px;
+  border: 1px solid #333;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+  margin-bottom: 10px;
+  transition: border-color var(--transition);
+}
+
+.picker-search:focus { border-color: var(--accent); }
+.picker-search::placeholder { color: var(--text-muted); }
+
+/* Tag chips grid */
+.tag-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.tag-chip {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 4px 12px;
+  border-radius: 20px;
+  border: 1px solid #333;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: all var(--transition);
+  user-select: none;
+}
+
+.tag-chip:hover {
+  border-color: #555;
+  color: var(--text);
+  box-shadow: 0 0 6px rgba(245, 166, 35, 0.1);
+}
+
+.tag-chip.selected {
+  border-color: var(--accent);
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+.new-tag-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.new-tag-row input {
+  flex: 1;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 6px 10px;
+  border: 1px solid #333;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  outline: none;
+}
+
+.new-tag-row input:focus { border-color: var(--accent); }
+
+.new-tag-row button {
+  font-family: var(--mono);
+  font-size: 11px;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent-dim);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* Location list */
+.location-list {
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.location-item {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 7px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: var(--text-dim);
+  transition: all var(--transition);
+}
+
+.location-item:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+.location-item.selected {
+  background: var(--accent-dim);
+  color: var(--accent);
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%) translateY(80px);
+  font-family: var(--mono);
+  font-size: 13px;
+  padding: 10px 24px;
+  border-radius: var(--radius);
+  opacity: 0;
+  transition: all 0.3s ease;
+  z-index: 2000;
+  pointer-events: none;
+}
+
+#toast.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1;
+}
+
+#toast.success { background: var(--success); color: #000; }
+#toast.error { background: var(--danger); color: #fff; }
+
+/* ============================================================
+   STATUS SCREENS (login, error, empty, done)
+   ============================================================ */
+.status-screen {
+  display: none;
+  min-height: 100vh;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.status-screen.active { display: flex; }
+
+.status-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 40px;
+  max-width: 480px;
+  width: 100%;
+  text-align: center;
+}
+
+.status-card h2 {
+  font-family: var(--mono);
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+
+.status-card p {
+  color: var(--text-dim);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.status-card.error h2 { color: var(--danger); }
+.status-card.success h2 { color: var(--success); }
+
+.status-card .btn {
+  margin-top: 12px;
+}
+
+/* ============================================================
+   KEYBOARD HELP OVERLAY
+   ============================================================ */
+#help-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.8);
+  z-index: 3000;
+  align-items: center;
+  justify-content: center;
+}
+
+#help-overlay.active { display: flex; }
+
+.help-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 32px;
+  max-width: 420px;
+  width: 90%;
+}
+
+.help-card h3 {
+  font-family: var(--mono);
+  font-size: 14px;
+  color: var(--accent);
+  margin-bottom: 16px;
+}
+
+.help-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px solid #222;
+}
+
+.help-row:last-child { border-bottom: none; }
+
+.help-row kbd {
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 3px;
+  background: var(--bg);
+  border: 1px solid #333;
+  color: var(--accent);
+  min-width: 40px;
+  text-align: center;
+}
+
+.help-row span { color: var(--text-dim); }
+
+/* ============================================================
+   SHORTCUT LEGEND (bottom bar)
+   ============================================================ */
+.shortcut-legend {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: rgba(14,14,14,0.95);
+  border-top: 1px solid #1f1f1f;
+  padding: 6px 20px;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  z-index: 500;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.shortcut-legend span kbd {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: #1a1a1a;
+  border: 1px solid #2a2a2a;
+  color: var(--text-dim);
+  margin-right: 3px;
+}
+
+/* ============================================================
+   LOADING SPINNER
+   ============================================================ */
+.spinner {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  border: 2px solid #333;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(14,14,14,0.7);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  border-radius: var(--radius);
+}
+
+.loading-overlay.active { display: flex; }
+
+/* Scrollbar styling */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #333; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #444; }
+</style>
+</head>
+<body>
+
+<!-- Progress bar -->
+<div id="progress-bar" style="width: 0%"></div>
+
+<!-- Loading screen -->
+<div id="screen-loading" class="status-screen active">
+  <div class="status-card">
+    <div class="spinner" style="width:32px;height:32px;margin:0 auto 16px"></div>
+    <h2>Connecting to Homebox</h2>
+    <p>Authenticating and loading inbox&hellip;</p>
+  </div>
+</div>
+
+<!-- Error screen -->
+<div id="screen-error" class="status-screen">
+  <div class="status-card error">
+    <h2 id="error-title">Error</h2>
+    <p id="error-message"></p>
+    <button class="btn" onclick="location.reload()">Reload</button>
+  </div>
+</div>
+
+<!-- Empty inbox screen -->
+<div id="screen-empty" class="status-screen">
+  <div class="status-card">
+    <h2>Nothing in your inbox</h2>
+    <p>No items found in the INBOX location.</p>
+    <button class="btn btn-primary" onclick="location.reload()">Refresh</button>
+  </div>
+</div>
+
+<!-- Done screen -->
+<div id="screen-done" class="status-screen">
+  <div class="status-card success">
+    <h2>&#10003; Inbox empty</h2>
+    <p>All items have been processed.</p>
+    <button class="btn btn-primary" onclick="location.reload()">Refresh</button>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="app">
+  <div class="header">
+    <h1>HOMEBOX TRIAGE</h1>
+    <span class="queue-info" id="queue-info"></span>
+  </div>
+
+  <div class="main-grid">
+    <!-- Left: Item card -->
+    <div class="card" style="position:relative">
+      <div class="loading-overlay" id="card-loading">
+        <div class="spinner"></div>
+      </div>
+      <div class="card-slide-container">
+        <div class="card-inner" id="card-inner">
+          <div id="photo-container"></div>
+          <div class="item-meta">
+            <div class="item-name" id="item-name"></div>
+            <div class="item-detail">Location: <span id="item-location"></span></div>
+            <div class="item-detail">Asset ID: <span id="item-asset-id"></span></div>
+            <div class="item-description" id="item-description"></div>
+            <div class="item-labels" id="item-current-labels"></div>
+          </div>
+          <div class="action-bar">
+            <button class="btn" id="btn-prev" onclick="goPrev()">
+              <kbd>&larr;</kbd> Back
+            </button>
+            <button class="btn btn-primary" id="btn-next" onclick="saveAndAdvance()">
+              Save &amp; Next <kbd>&rarr;</kbd>
+            </button>
+            <button class="btn" id="btn-save" onclick="saveCurrentItem()">
+              Save <kbd>S</kbd>
+            </button>
+            <button class="btn btn-skip" id="btn-skip" onclick="skipItem()">
+              Skip <kbd>X</kbd>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Pickers -->
+    <div>
+      <!-- Tag picker -->
+      <div class="picker-panel">
+        <div class="picker-title">Tags <kbd style="font-size:10px;padding:1px 5px;border-radius:3px;background:var(--bg);border:1px solid #333;color:var(--text-dim)">T</kbd></div>
+        <input type="text" class="picker-search" id="tag-search" placeholder="Filter tags&hellip;">
+        <div class="tag-grid" id="tag-grid"></div>
+        <div class="new-tag-row">
+          <input type="text" id="new-tag-input" placeholder="New tag name&hellip;">
+          <button onclick="createNewTag()">+ Add</button>
+        </div>
+      </div>
+
+      <!-- Location picker -->
+      <div class="picker-panel">
+        <div class="picker-title">Location <kbd style="font-size:10px;padding:1px 5px;border-radius:3px;background:var(--bg);border:1px solid #333;color:var(--text-dim)">L</kbd></div>
+        <input type="text" class="picker-search" id="location-search" placeholder="Filter locations&hellip;">
+        <div class="location-list" id="location-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<!-- Keyboard help overlay -->
+<div id="help-overlay">
+  <div class="help-card">
+    <h3>KEYBOARD SHORTCUTS</h3>
+    <div class="help-row"><kbd>&rarr; / Space</kbd> <span>Save &amp; next item</span></div>
+    <div class="help-row"><kbd>&larr;</kbd> <span>Go back (no re-save)</span></div>
+    <div class="help-row"><kbd>S</kbd> <span>Save without advancing</span></div>
+    <div class="help-row"><kbd>X</kbd> <span>Skip item</span></div>
+    <div class="help-row"><kbd>T</kbd> <span>Focus tag filter</span></div>
+    <div class="help-row"><kbd>L</kbd> <span>Focus location filter</span></div>
+    <div class="help-row"><kbd>Esc</kbd> <span>Dismiss / unfocus</span></div>
+    <div class="help-row"><kbd>?</kbd> <span>Toggle this help</span></div>
+  </div>
+</div>
+
+<!-- Shortcut legend -->
+<div class="shortcut-legend" id="shortcut-legend" style="display:none">
+  <span><kbd>&rarr;</kbd> Next</span>
+  <span><kbd>&larr;</kbd> Back</span>
+  <span><kbd>S</kbd> Save</span>
+  <span><kbd>X</kbd> Skip</span>
+  <span><kbd>T</kbd> Tags</span>
+  <span><kbd>L</kbd> Location</span>
+  <span><kbd>?</kbd> Help</span>
+</div>
+
+<script>
+// ============================================================
+//  USER CONFIG — edit before use
+// ============================================================
+const CONFIG = {
+  // Full base URL of your Homebox instance, no trailing slash
+  // Local example:  "http://192.168.1.50:7745"
+  // Tunnel example: "https://homebox.yourdomain.com"
+  HOMEBOX_BASE_URL: "http://YOUR_HOMEBOX_HOST:PORT",
+
+  // Homebox account credentials (used to obtain a JWT via POST /api/v1/users/login)
+  USERNAME: "your@email.com",
+  PASSWORD: "yourpassword",
+
+  // Exact name of the location that acts as your inbox queue
+  // The app will look up its UUID from GET /api/v1/locations
+  INBOX_LOCATION_NAME: "INBOX",
+
+  // How many items to pre-fetch per page from the API
+  // (GET /api/v1/items?locations=UUID&pageSize=N)
+  PAGE_SIZE: 50,
+
+  // Optional: delay in ms between consecutive PUT calls to avoid
+  // SQLite concurrency issues (see Issue #669 in hay-kot/homebox)
+  PUT_DELAY_MS: 150,
+};
+// ============================================================
+
+// ============================================================
+//  STATE
+// ============================================================
+let token = null;
+let locationsByName = {};
+let locationsById = {};
+let locationsList = [];
+let labelsByName = {};
+let labelsById = {};
+let labelsList = [];
+let inboxUUID = null;
+
+let queue = [];
+let currentIndex = 0;
+let currentPage = 1;
+let totalItems = 0;
+let currentItemFull = null;
+
+// Pending edits for the current item
+let selectedLabelIds = new Set();
+let selectedLocationId = null;
+
+let saving = false;
+
+// ============================================================
+//  HELPERS
+// ============================================================
+const $ = (id) => document.getElementById(id);
+
+function showScreen(id) {
+  document.querySelectorAll('.status-screen').forEach(s => s.classList.remove('active'));
+  $('app').classList.remove('active');
+  $('shortcut-legend').style.display = 'none';
+
+  if (id === 'app') {
+    $('app').classList.add('active');
+    $('shortcut-legend').style.display = 'flex';
+  } else {
+    $(id).classList.add('active');
+  }
+}
+
+function showError(title, message) {
+  $('error-title').textContent = title;
+  $('error-message').textContent = message;
+  showScreen('screen-error');
+}
+
+function toast(msg, type = 'success') {
+  const el = $('toast');
+  el.textContent = msg;
+  el.className = type + ' show';
+  setTimeout(() => el.classList.remove('show'), 2000);
+}
+
+function updateProgress() {
+  const pct = totalItems > 0 ? ((currentIndex) / totalItems) * 100 : 0;
+  $('progress-bar').style.width = pct + '%';
+}
+
+async function api(method, path, body = null) {
+  const url = CONFIG.HOMEBOX_BASE_URL + path;
+  const opts = {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+  };
+  if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  if (body) opts.body = JSON.stringify(body);
+
+  let res;
+  try {
+    res = await fetch(url, opts);
+  } catch (err) {
+    throw new Error('Network error reaching ' + url + ': ' + err.message);
+  }
+
+  if (res.status === 401 && token) {
+    showError('Session Expired', 'Session expired — reload the page.');
+    throw new Error('401 Unauthorized');
+  }
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '');
+    throw new Error('HTTP ' + res.status + ': ' + text);
+  }
+
+  return res.json();
+}
+
+function delay(ms) {
+  return new Promise(r => setTimeout(r, ms));
+}
+
+// ============================================================
+//  AUTH & BOOTSTRAP
+// ============================================================
+async function login() {
+  const data = await api('POST', '/api/v1/users/login', {
+    username: CONFIG.USERNAME,
+    password: CONFIG.PASSWORD,
+  });
+  token = data.token;
+  if (!token) throw new Error('No token received from login response.');
+}
+
+async function bootstrap() {
+  try {
+    showScreen('screen-loading');
+    await login();
+
+    const [locationsData, labelsData] = await Promise.all([
+      api('GET', '/api/v1/locations'),
+      api('GET', '/api/v1/labels'),
+    ]);
+
+    // Cache locations
+    locationsList = locationsData;
+    for (const loc of locationsList) {
+      locationsByName[loc.name] = loc.id;
+      locationsById[loc.id] = loc.name;
+    }
+
+    // Cache labels
+    labelsList = labelsData;
+    for (const lbl of labelsList) {
+      labelsByName[lbl.name] = lbl.id;
+      labelsById[lbl.id] = lbl.name;
+    }
+
+    // Find inbox UUID
+    inboxUUID = locationsByName[CONFIG.INBOX_LOCATION_NAME];
+    if (!inboxUUID) {
+      showError('INBOX Not Found', "No location named '" + CONFIG.INBOX_LOCATION_NAME + "' found. Check your CONFIG.");
+      return;
+    }
+
+    // Load items
+    await loadItems(1);
+
+    if (queue.length === 0) {
+      showScreen('screen-empty');
+      return;
+    }
+
+    showScreen('app');
+    await displayItem(0);
+
+  } catch (err) {
+    showError('Startup Error', err.message);
+  }
+}
+
+async function loadItems(page) {
+  const data = await api('GET', '/api/v1/items?locations[]=' + inboxUUID + '&pageSize=' + CONFIG.PAGE_SIZE + '&page=' + page);
+  const items = data.items || [];
+  totalItems = data.total || items.length;
+  currentPage = page;
+  queue = queue.concat(items);
+}
+
+// ============================================================
+//  ITEM DISPLAY
+// ============================================================
+async function displayItem(index) {
+  if (index < 0 || index >= queue.length) return;
+
+  currentIndex = index;
+  updateProgress();
+  $('queue-info').textContent = 'Item ' + (currentIndex + 1) + ' of ' + totalItems;
+  $('btn-prev').disabled = currentIndex === 0;
+  $('card-loading').classList.add('active');
+
+  try {
+    const item = queue[currentIndex];
+    const [fullItem, attachments] = await Promise.all([
+      api('GET', '/api/v1/items/' + item.id),
+      api('GET', '/api/v1/items/' + item.id + '/attachments'),
+    ]);
+
+    currentItemFull = fullItem;
+
+    // Set pending selections from current item data
+    selectedLabelIds = new Set((fullItem.labels || []).map(l => l.id));
+    selectedLocationId = fullItem.location?.id || null;
+
+    // Render photo
+    const photoContainer = $('photo-container');
+    const photoAtt = (attachments || []).find(a => a.type === 'photo' || a.type === 'attachment');
+    if (photoAtt) {
+      try {
+        const imgRes = await fetch(
+          CONFIG.HOMEBOX_BASE_URL + '/api/v1/items/' + item.id + '/attachments/' + photoAtt.id,
+          { headers: { 'Authorization': 'Bearer ' + token } }
+        );
+        const blob = await imgRes.blob();
+        const url = URL.createObjectURL(blob);
+        photoContainer.innerHTML = '<img class="item-photo" src="' + url + '" alt="Item photo">';
+      } catch {
+        photoContainer.innerHTML = '<div class="item-photo-placeholder">&#128247;</div>';
+      }
+    } else {
+      photoContainer.innerHTML = '<div class="item-photo-placeholder">&#128247;</div>';
+    }
+
+    // Render metadata
+    $('item-name').textContent = fullItem.name || 'Unnamed Item';
+    $('item-location').textContent = fullItem.location?.name || locationsById[fullItem.locationId] || 'Unknown';
+    $('item-asset-id').textContent = fullItem.assetId || fullItem.id || '—';
+    $('item-description').textContent = fullItem.description || '';
+    $('item-description').style.display = fullItem.description ? 'block' : 'none';
+
+    // Current labels on item
+    const labelsContainer = $('item-current-labels');
+    labelsContainer.innerHTML = '';
+    if (fullItem.labels && fullItem.labels.length > 0) {
+      for (const lbl of fullItem.labels) {
+        const chip = document.createElement('span');
+        chip.className = 'label-chip';
+        chip.textContent = lbl.name;
+        labelsContainer.appendChild(chip);
+      }
+    }
+
+    // Render tag picker
+    renderTagPicker();
+    // Render location picker
+    renderLocationPicker();
+
+  } catch (err) {
+    toast('Failed to load item: ' + err.message, 'error');
+  } finally {
+    $('card-loading').classList.remove('active');
+  }
+}
+
+// ============================================================
+//  TAG PICKER
+// ============================================================
+function renderTagPicker(filter = '') {
+  const grid = $('tag-grid');
+  grid.innerHTML = '';
+  const lowerFilter = filter.toLowerCase();
+
+  for (const lbl of labelsList) {
+    if (lowerFilter && !lbl.name.toLowerCase().includes(lowerFilter)) continue;
+    const chip = document.createElement('div');
+    chip.className = 'tag-chip' + (selectedLabelIds.has(lbl.id) ? ' selected' : '');
+    chip.textContent = lbl.name;
+    chip.onclick = () => {
+      if (selectedLabelIds.has(lbl.id)) {
+        selectedLabelIds.delete(lbl.id);
+      } else {
+        selectedLabelIds.add(lbl.id);
+      }
+      renderTagPicker($('tag-search').value);
+    };
+    grid.appendChild(chip);
+  }
+}
+
+$('tag-search').addEventListener('input', (e) => {
+  renderTagPicker(e.target.value);
+});
+
+async function createNewTag() {
+  const input = $('new-tag-input');
+  const name = input.value.trim();
+  if (!name) return;
+
+  try {
+    const newLabel = await api('POST', '/api/v1/labels', { name, description: '', color: '' });
+    labelsList.push(newLabel);
+    labelsByName[newLabel.name] = newLabel.id;
+    labelsById[newLabel.id] = newLabel.name;
+    selectedLabelIds.add(newLabel.id);
+    input.value = '';
+    renderTagPicker($('tag-search').value);
+    toast('Tag "' + name + '" created', 'success');
+  } catch (err) {
+    toast('Failed to create tag: ' + err.message, 'error');
+  }
+}
+
+$('new-tag-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    createNewTag();
+  }
+});
+
+// ============================================================
+//  LOCATION PICKER
+// ============================================================
+function renderLocationPicker(filter = '') {
+  const list = $('location-list');
+  list.innerHTML = '';
+  const lowerFilter = filter.toLowerCase();
+
+  for (const loc of locationsList) {
+    if (lowerFilter && !loc.name.toLowerCase().includes(lowerFilter)) continue;
+    const row = document.createElement('div');
+    row.className = 'location-item' + (selectedLocationId === loc.id ? ' selected' : '');
+    row.textContent = loc.name;
+    row.onclick = () => {
+      selectedLocationId = loc.id;
+      renderLocationPicker($('location-search').value);
+    };
+    list.appendChild(row);
+  }
+}
+
+$('location-search').addEventListener('input', (e) => {
+  renderLocationPicker(e.target.value);
+});
+
+// ============================================================
+//  SAVE & NAVIGATION
+// ============================================================
+async function saveCurrentItem() {
+  if (!currentItemFull || saving) return;
+  saving = true;
+  $('card-loading').classList.add('active');
+
+  try {
+    // Build payload from full item, overwriting location and labels
+    const payload = {
+      ...currentItemFull,
+      locationId: selectedLocationId || currentItemFull.location?.id,
+      labelIds: Array.from(selectedLabelIds),
+    };
+
+    // Remove nested objects that the PUT doesn't accept
+    delete payload.location;
+    delete payload.labels;
+
+    await api('PUT', '/api/v1/items/' + currentItemFull.id, payload);
+    toast('Saved \u2713', 'success');
+  } catch (err) {
+    toast('Save failed: ' + err.message, 'error');
+    saving = false;
+    $('card-loading').classList.remove('active');
+    throw err; // re-throw so callers know it failed
+  } finally {
+    saving = false;
+    $('card-loading').classList.remove('active');
+  }
+}
+
+async function saveAndAdvance() {
+  if (saving) return;
+  try {
+    await saveCurrentItem();
+  } catch {
+    return; // Don't advance on save failure
+  }
+
+  await delay(CONFIG.PUT_DELAY_MS);
+  await advanceToNext();
+}
+
+async function advanceToNext() {
+  const nextIndex = currentIndex + 1;
+
+  // Try to load more items if needed
+  if (nextIndex >= queue.length && queue.length < totalItems) {
+    try {
+      await loadItems(currentPage + 1);
+    } catch (err) {
+      toast('Failed to load more items: ' + err.message, 'error');
+    }
+  }
+
+  if (nextIndex >= queue.length) {
+    showScreen('screen-done');
+    return;
+  }
+
+  // Slide animation
+  const inner = $('card-inner');
+  inner.classList.add('slide-out-left');
+  await delay(200);
+  inner.classList.remove('slide-out-left');
+  inner.classList.add('slide-in-right');
+
+  await displayItem(nextIndex);
+
+  // Force reflow then remove the slide-in class
+  void inner.offsetWidth;
+  inner.classList.remove('slide-in-right');
+}
+
+async function goPrev() {
+  if (currentIndex <= 0) return;
+
+  const inner = $('card-inner');
+  inner.classList.add('slide-in-right');
+  await delay(10);
+  inner.classList.remove('slide-in-right');
+
+  await displayItem(currentIndex - 1);
+}
+
+function skipItem() {
+  const nextIndex = currentIndex + 1;
+  // Remove the current item from the local queue
+  queue.splice(currentIndex, 1);
+  totalItems = Math.max(totalItems - 1, queue.length);
+
+  if (queue.length === 0) {
+    showScreen('screen-done');
+    return;
+  }
+
+  if (currentIndex >= queue.length) {
+    currentIndex = queue.length - 1;
+  }
+
+  displayItem(currentIndex);
+}
+
+// ============================================================
+//  KEYBOARD SHORTCUTS
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  // Don't intercept when typing in inputs
+  const tag = e.target.tagName;
+  const isInput = tag === 'INPUT' || tag === 'TEXTAREA';
+
+  // Esc always works
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    if ($('help-overlay').classList.contains('active')) {
+      $('help-overlay').classList.remove('active');
+    } else if (isInput) {
+      e.target.blur();
+    }
+    return;
+  }
+
+  // ? always toggles help
+  if (e.key === '?' && !isInput) {
+    e.preventDefault();
+    $('help-overlay').classList.toggle('active');
+    return;
+  }
+
+  // Help overlay click-outside dismiss
+  if ($('help-overlay').classList.contains('active')) return;
+
+  // Skip shortcuts if user is typing in an input
+  if (isInput) return;
+
+  // Only run shortcuts when main app is visible
+  if (!$('app').classList.contains('active')) return;
+
+  switch (e.key) {
+    case 'ArrowRight':
+    case ' ':
+      e.preventDefault();
+      saveAndAdvance();
+      break;
+    case 'ArrowLeft':
+      e.preventDefault();
+      goPrev();
+      break;
+    case 's':
+    case 'S':
+      e.preventDefault();
+      saveCurrentItem();
+      break;
+    case 'x':
+    case 'X':
+      e.preventDefault();
+      skipItem();
+      break;
+    case 't':
+    case 'T':
+      e.preventDefault();
+      $('tag-search').focus();
+      break;
+    case 'l':
+    case 'L':
+      e.preventDefault();
+      $('location-search').focus();
+      break;
+  }
+});
+
+// Click outside help overlay to dismiss
+$('help-overlay').addEventListener('click', (e) => {
+  if (e.target === $('help-overlay')) {
+    $('help-overlay').classList.remove('active');
+  }
+});
+
+// ============================================================
+//  INIT
+// ============================================================
+bootstrap();
+</script>
+</body>
+</html>
